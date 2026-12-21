@@ -12,7 +12,7 @@ jobs:
   sync:
     runs-on: ubuntu-24.04
     steps:
-      - name: Install git-svn
+      - name: Install subversion and rsync
         run: sudo apt-get update && sudo apt-get install -y subversion rsync
 
       - name: Configure Git identity
@@ -51,5 +51,5 @@ jobs:
             fi
           }
 
-          sync_svn_branch "branches/releases/1.8/" "1.8.6"
-          sync_svn_branch "trunk/" "1.9-trunk"
+          sync_branch "branches/releases/1.8" "1.8.6"
+          sync_branch "trunk" "1.9-trunk"
