@@ -2,7 +2,6 @@ name: Sync Irrlicht Upstream SVN
 
 on:
   schedule:
-    # Runs every Monday at 04:00 UTC (15:00 AEDT)
     - cron: '0 4 * * 1'
   workflow_dispatch:
 
@@ -13,49 +12,44 @@ jobs:
   sync:
     runs-on: ubuntu-24.04
     steps:
-      - name: Install git-svn
-        run: sudo apt-get update && sudo apt-get install -y git-svn subversion
+      - name: Install subversion and rsync
+        run: sudo apt-get update && sudo apt-get install -y subversion rsync
 
       - name: Configure Git identity
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Checkout mirror repository
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Cache git-svn metadata
-        uses: actions/cache@v4
-        with:
-          path: /tmp/irrlicht-svn-cache
-          key: irrlicht-git-svn-${{ github.run_id }}
-          restore-keys: |
-            irrlicht-git-svn-
-
-      - name: Sync 1.8.6 and 1.9-trunk from SourceForge SVN
+      - name: Sync 1.8.6 and 1.9-trunk via svn export
         env:
           SVN_ROOT: https://svn.code.sf.net/p/irrlicht/code
         run: |
-          mkdir -p /tmp/irrlicht-svn-cache
 
-          sync_svn_branch() {
-            local svn_subpath="$1"
-            local git_branch="$2"
-            local cache_dir="/tmp/irrlicht-svn-cache/${git_branch//[^a-zA-Z0-9]/_}"
+          sync_branch() {
+            local svn_path="$1"
+            local branch="$2"
+            local tmp_dir="/tmp/export_${branch//[^a-zA-Z0-9]/_}"
 
-            echo "=== Syncing $git_branch from $SVN_ROOT/$svn_subpath ==="
-            if [ -d "$cache_dir/.git" ]; then
-              git -C "$cache_dir" svn rebase
+            rm -rf "$tmp_dir"
+            REV=$(svn info --show-item revision "$SVN_ROOT/$svn_path")
+            svn export --force -q "$SVN_ROOT/$svn_path" "$tmp_dir"
+
+            git checkout "$branch"
+            rsync -a --delete --exclude='.git' "$tmp_dir/" ./
+
+            if [ -n "$(git status --porcelain)" ]; then
+              git add -A
+              git commit -m "Sync $branch from upstream SVN r$REV"
+              git push origin "$branch"
             else
-              git svn clone -r HEAD "$SVN_ROOT/$svn_subpath" "$cache_dir"
+              echo "$branch is already up to date at r$REV"
             fi
-
-            git checkout "$git_branch"
-            git pull "$cache_dir" master --allow-unrelated-histories --no-rebase -X theirs
-            git push origin "$git_branch"
           }
 
-          sync_svn_branch "branches/releases/1.8/" "1.8.6"
-          sync_svn_branch "trunk/" "1.9-trunk"
+          sync_branch "branches/releases/1.8" "1.8.6"
+          sync_branch "trunk" "1.9-trunk"
