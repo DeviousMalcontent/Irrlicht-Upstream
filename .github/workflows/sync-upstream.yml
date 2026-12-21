@@ -11,15 +11,15 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Install git-svn
-        run: sudo apt-get update && sudo apt-get install -y --allow-downgrades git=1:2.53.0-1ubuntu1.2 git-svn subversion
+        run: sudo apt-get update && sudo apt-get install -y git-svn subversion
 
       - name: Configure Git identity
         run: |
           git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@https://github.com"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Checkout mirror repository
         uses: actions/checkout@v4
